@@ -1,0 +1,32 @@
+══ session 1 ═════════════════════════════════════════════════╦══ session 3 ════════════════════════════════════════════════
+Slot 1                                                        ║Slot 3
+Ready for any CLI session                                     ║Ready for any CLI session
+                                                              ║
+                                                              ║
+                                                              ║
+                                                              ║
+                                                              ║
+                                                              ║
+                                                              ║
+                                                              ║
+                                                              ║
+                                                              ║
+                                                              ║
+                                                              ║
+══ session 2 ═════════════════════════════════════════════════╬══ session 4 ════════════════════════════════════════════════
+Slot 2                                                        ║Slot 4
+Ready for any CLI session                                     ║Ready for any CLI session
+                                                              ║
+                                                              ║
+                                                              ║
+                                                              ║
+                                                              ║
+                                                              ║
+                                                              ║
+                                                              ║
+                                                              ║
+                                                              ║
+                                                              ║
+                                                              ║
+                                                              ║
+ ☰ Menü anklicken │ 1:quad* 2:main-left  3:sixer-                                                    bov snap-grids │ 10:05

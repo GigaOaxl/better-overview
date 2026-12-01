@@ -1,0 +1,47 @@
+# Kopiere diese Datei nach bov.toml (oder ~/.bov/bov.toml), um direkt ohne Assistenten zu starten.
+theme = "norton"   # ascii | norton
+status = true      # Statuszeile: Zustand laufender Claude-Code-Sessions (nur lesend aus ~/.claude/sessions)
+
+# Ein Verbund = ein tmux-Fenster. Eine Session = ein CLI-Befehl oder Modul in einem Pane.
+[[verbund]]
+name = "Backend"
+layout = "half"    # Snap-Grids: full, half, left-wide, right-wide, thirds, center, main-left, main-right, quad, sixer, nine (oder tmux-Presets wie tiled)
+
+[[verbund.session]]
+name = "api-shell"
+cmd = "bash"
+
+[[verbund.session]]
+name = "uhr"
+cmd = "watch -n1 date"
+
+# Beispiele für KI-CLIs (Zeilen einkommentieren, Name frei wählbar):
+# [[verbund.session]]
+# name = "claude: api"
+# cmd = "claude --resume api"
+#
+# [[verbund.session]]
+# name = "gemini: review"
+# cmd = "gemini"
+
+[[verbund]]
+name = "Frontend"
+layout = "main-left"
+
+[[verbund.session]]
+name = "ui-shell"
+cmd = "bash"
+
+# Info-Fenster (Module, nur lesend): type = "chat" (Gespräche zwischen Sessions) | "status" (Live-Liste + Limits)
+# [[verbund.session]]
+# name = "Agenten-Chat"
+# type = "chat"
+#
+# [[verbund.session]]
+# name = "Status"
+# type = "status"
+
+# Haupt-Session: darf per `bov send/read` andere Sessions bedienen (Schutzregeln siehe README). Ohne diesen Block ist alles gesperrt.
+# [control]
+# lead = "claude: api"
+# targets = ["api-shell"]      # optional

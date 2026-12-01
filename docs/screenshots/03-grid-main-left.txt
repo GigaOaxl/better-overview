@@ -1,0 +1,32 @@
+══ main (focus) ══════════════════════════════════════════════════════════╦══ side 1 ═══════════════════════════════════════
+Slot 1                                                                    ║Slot 2
+Ready for any CLI session                                                 ║Ready for any CLI session
+                                                                          ║
+                                                                          ║
+                                                                          ║
+                                                                          ║
+                                                                          ║
+                                                                          ║
+                                                                          ║
+                                                                          ║
+                                                                          ║
+                                                                          ║
+                                                                          ║
+                                                                          ║
+                                                                          ╠══ side 2 ═══════════════════════════════════════
+                                                                          ║Slot 3
+                                                                          ║Ready for any CLI session
+                                                                          ║
+                                                                          ║
+                                                                          ║
+                                                                          ║
+                                                                          ║
+                                                                          ║
+                                                                          ║
+                                                                          ║
+                                                                          ║
+                                                                          ║
+                                                                          ║
+                                                                          ║
+                                                                          ║
+ ☰ Menü anklicken │ 1:quad- 2:main-left* 3:sixer                                                     bov snap-grids │ 10:05

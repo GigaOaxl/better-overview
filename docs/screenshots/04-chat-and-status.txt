@@ -1,0 +1,32 @@
+══ Agent Chat ════════════════════════════════════════════════════════════╦══ Status ═══════════════════════════════════════
+  11:00  api -> tests                                                     ║Limits verbraucht: 5h 18% · Woche 42%
+│ Implemented JWT refresh endpoint on feat/auth-refresh. Ready for tests. ║● busy · ○ idle · % Kontext
+                                                                          ║
+  11:01  tests -> api                                                     ║● busy   37%  api · extern
+│ 2 edge-case tests failed: expired refresh token returns 500 instead of 4║● busy   62%  review · extern
+                                                                          ║○ idle   14%  tests · extern
+  11:02  api -> tests                                                     ║
+│ Fixed exception mapping in TokenController (returns 401). Please re-run.╠══ shell ════════════════════════════════════════
+                                                                          ║dev@box:~/app$ bov lead api tests review
+  11:03  tests -> api                                                     ║dev@box:~/app$ bov send tests 'Run auth suite'
+│ All 48 auth tests green! Handing off to review.                         ║# Logged to ~/.bov/control.log
+                                                                          ║dev@box:~/app$
+▶ 11:03  review -> api                                                    ║
+│ Diff looks clean, zero warnings, ready to merge.                        ║
+                                                                          ║
+                                                                          ║
+                                                                          ║
+                                                                          ║
+                                                                          ║
+                                                                          ║
+                                                                          ║
+                                                                          ║
+                                                                          ║
+                                                                          ║
+                                                                          ║
+                                                                          ║
+                                                                          ║
+                                                                          ║
+                                                                          ║
+↑↓ wählen · Enter auf-/zuklappen · e alle · q Ende                        ║
+ ☰ Menü anklicken │ 1:Team*                                                                   Team · 2 busy, 1 idle │ 10:06

@@ -1,0 +1,49 @@
+# Copy this file to bov.toml (or ~/.bov/bov.toml) to start directly without the interactive setup.
+theme = "norton"   # ascii | norton
+status = true      # Status bar: live Claude Code session states (read-only from ~/.claude/sessions)
+
+# Each [[verbund]] is a thematic workspace (one tmux window).
+# Each [[verbund.session]] is a pane inside that workspace (any CLI command or built-in module).
+[[verbund]]
+name = "Backend"
+layout = "half"    # Snap-Grids: full, half, left-wide, right-wide, thirds, center, main-left, main-right, quad, sixer, nine (or tmux presets like tiled)
+
+[[verbund.session]]
+name = "api-shell"
+cmd = "bash"
+
+[[verbund.session]]
+name = "watch"
+cmd = "watch -n1 date"
+
+# Examples for AI CLI agents (uncomment to use):
+# [[verbund.session]]
+# name = "claude: api"
+# cmd = "claude --resume api"
+#
+# [[verbund.session]]
+# name = "gemini: review"
+# cmd = "gemini"
+
+[[verbund]]
+name = "Frontend"
+layout = "main-left"
+
+[[verbund.session]]
+name = "ui-shell"
+cmd = "bash"
+
+# Built-in read-only info modules: type = "chat" (cross-session messages) | "status" (live list + limits)
+# [[verbund.session]]
+# name = "Agent Chat"
+# type = "chat"
+#
+# [[verbund.session]]
+# name = "Status"
+# type = "status"
+
+# Optional lead session: allows `bov send` / `bov read` to coordinate other panes (safety checks: docs/security.md).
+# Disabled by default when this block is omitted.
+# [control]
+# lead = "claude: api"
+# targets = ["api-shell"]

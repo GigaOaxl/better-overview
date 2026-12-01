@@ -1,0 +1,32 @@
+-- +[ claude: api ]+ -----------------------------------------+-- +[ claude: tests ]+ --------------------------------------
+claude · feat/auth-refresh                                    |claude · test-runner
+● BUSY  Mapping expired token error -> HTTP 401               |● IDLE  pytest tests/auth/: 48 passed in 1.84s
+                                                              |
+  Updated: src/auth/token_controller.py (+14 -3)              |  ✓ test_refresh_token_valid
+  Updated: src/auth/middleware.py (+6 -2)                     |  ✓ test_refresh_token_expired_returns_401
+                                                              |  ✓ test_revoked_token_rejected
+  > Waiting for test suite confirmation...                    |  ✓ test_concurrent_refresh_rotation
+                                                              |
+dev@workstation:~/app$                                        |dev@workstation:~/app$
+                                                              |
+                                                              |
+                                                              |
+                                                              |
+                                                              |
+-- +[ gemini: review ]+ --------------------------------------+-- +[ shell: logs ]+ ----------------------------------------
+gemini · security-review                                      |dev-server · http://localhost:8080
+● BUSY  Auditing diff against OWASP checklist                 |
+                                                              |10:02:14 POST /api/auth/refresh  200  14ms
+  [OK] Constant-time signature verification                   |10:02:15 POST /api/auth/refresh  401   4ms
+  [OK] Token rotation invalidates old family                  |10:02:16 GET  /api/me            200   9ms
+  [OK] No secrets logged on error path                        |10:02:18 POST /api/auth/logout   204   6ms
+                                                              |
+  Verdict: LGTM, ready to merge.                              |
+                                                              |
+                                                              |
+                                                              |
+                                                              |
+                                                              |
+                                                              |
+                                                              |
+ [ Menue anklicken ] 1:Backend* 2:Frontend-                                 2 busy, 1 idle: api +1 | 5h 18% | W 42% | 10:04
