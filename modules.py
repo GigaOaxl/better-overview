@@ -18,6 +18,7 @@ import tty
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
+from functools import lru_cache
 from pathlib import Path
 from typing import NamedTuple
 
@@ -29,6 +30,8 @@ TITLE_TAIL_BYTES = 300_000
 CONTEXT_TAIL_BYTES = 400_000
 STANDARD_CONTEXT_WINDOW = 200_000
 EXTENDED_CONTEXT_WINDOW = 1_000_000
+# Modelle der 5er-Reihe haben 1M, auch unterhalb von 200k Füllstand.
+EXTENDED_MODEL_PATTERN = re.compile(r"claude-(?:opus|sonnet|haiku|fable)-5|\[1m\]")
 TMUX_TIMEOUT_SECONDS = 3
 USAGE_CMD_TIMEOUT_SECONDS = 60
 LIMITS_CACHE_MAX_AGE_SECONDS = 300
@@ -49,7 +52,6 @@ CHAT_WRAP_MARGIN = 4
 
 STATUS_POLL_SECONDS = 2
 STATUS_MIN_HEIGHT = 5
-STATUS_HEADER_LINES = 3
 STATUS_MAX_HEIGHT_RATIO = 0.4
 STATUS_MIN_WIDTH = 42
 STATUS_WIDTH_PADDING = 2
@@ -122,7 +124,7 @@ class ChatMessageDto(NamedTuple):
 @dataclass(frozen=True)
 class StatusRenderDto:
     text: str
-    session_row_count: int
+    line_count: int
     max_visible_width: int
 
 
@@ -179,9 +181,35 @@ class PaneContextDto:
         )
 
 
+def claude_homes() -> list[Path]:
+    return _claude_homes(int(time.time() // STATUS_POLL_SECONDS))
+
+
+@lru_cache(maxsize=1)  # sonst ps/tmux je Session und Zeichendurchlauf
+def _claude_homes(_time_slot: int) -> list[Path]:
+    """Standardordner plus weitere Konten: ~/.claude-*, CLAUDE_CONFIG_DIR dieser Umgebung und laufender Panes."""
+    homes = [CLAUDE_HOME, *sorted(Path.home().glob(".claude-*"))]
+    homes += [Path(value) for pid in map_pids_to_pane_names() if (value := read_config_dir(pid))]
+    if os.environ.get("CLAUDE_CONFIG_DIR"):
+        homes.append(Path(os.environ["CLAUDE_CONFIG_DIR"]))
+    return [home for home in dict.fromkeys(homes) if home.is_dir()]
+
+
+def read_config_dir(pid: int) -> str:
+    try:
+        environment = Path(f"/proc/{pid}/environ").read_bytes().split(b"\0")
+    except OSError:
+        return ""
+    return next((item[18:].decode(errors="replace") for item in environment if item.startswith(b"CLAUDE_CONFIG_DIR=")), "")
+
+
+def find_transcripts(session_uuid: str) -> list[Path]:
+    return [path for home in claude_homes() for path in (home / "projects").glob(f"*/{session_uuid}.jsonl")]
+
+
 def load_live_sessions() -> list[LiveSessionDto]:
     sessions: list[LiveSessionDto] = []
-    for session_file in sorted((CLAUDE_HOME / "sessions").glob("*.json")):
+    for session_file in (path for home in claude_homes() for path in sorted((home / "sessions").glob("*.json"))):
         session = LiveSessionDto.from_session_file(session_file)
         if session is not None:
             sessions.append(session)
@@ -189,7 +217,7 @@ def load_live_sessions() -> list[LiveSessionDto]:
 
 
 def read_session_title(session_uuid: str) -> str | None:
-    for transcript_path in (CLAUDE_HOME / "projects").glob(f"*/{session_uuid}.jsonl"):
+    for transcript_path in find_transcripts(session_uuid):
         try:
             with transcript_path.open("rb") as handle:
                 handle.seek(max(0, transcript_path.stat().st_size - TITLE_TAIL_BYTES))
@@ -251,46 +279,53 @@ def map_pids_to_pane_names() -> dict[int, str]:
     return pane_name_by_pid
 
 
-def refresh_limits() -> None:
+def refresh_limits(cache_path: Path = LIMITS_CACHE_PATH, config_dir: str = "") -> None:
     # `claude -p /usage` queries account quota locally without consuming a model turn.
+    environment = {**os.environ, "CLAUDE_CONFIG_DIR": config_dir} if config_dir else None
     output = subprocess.run(
         ["claude", "-p", "/usage", "--no-session-persistence"],
         capture_output=True,
         text=True,
         timeout=USAGE_CMD_TIMEOUT_SECONDS,
-        cwd=str(LIMITS_CACHE_PATH.parent),
+        cwd=str(cache_path.parent),
+        env=environment,
     ).stdout
     parsed = {
         key: [int(percent), (reset_hint or "").strip()]
         for key, percent, reset_hint in USAGE_LIMIT_PATTERN.findall(output)
     }
     if parsed:
-        LIMITS_CACHE_PATH.parent.mkdir(exist_ok=True)
-        LIMITS_CACHE_PATH.write_text(json.dumps({"t": time.time(), **parsed}))
+        cache_path.parent.mkdir(exist_ok=True)
+        cache_path.write_text(json.dumps({"t": time.time(), **parsed}))
 
 
-def read_cached_limits(max_age_seconds: int = LIMITS_CACHE_MAX_AGE_SECONDS) -> dict:
+def read_cached(cache_path: Path, refresh_command: list[str], max_age_seconds: int = LIMITS_CACHE_MAX_AGE_SECONDS) -> dict:
+    """Cache sofort liefern, veraltete Werte im Hintergrund erneuern (höchstens einmal je Abkühlzeit)."""
     try:
-        cached = json.loads(LIMITS_CACHE_PATH.read_text())
+        cached = json.loads(cache_path.read_text())
     except (OSError, ValueError):
         cached = {}
 
     if time.time() - cached.get("t", 0) > max_age_seconds:
-        lock_path = LIMITS_CACHE_PATH.with_suffix(".lock")
+        lock_path = cache_path.with_suffix(".lock")
         try:
             if time.time() - lock_path.stat().st_mtime < LIMITS_REFRESH_COOLDOWN_SECONDS:
                 return cached
         except OSError:
             pass
-        LIMITS_CACHE_PATH.parent.mkdir(exist_ok=True)
+        cache_path.parent.mkdir(exist_ok=True)
         lock_path.touch()
         subprocess.Popen(
-            [sys.executable, __file__, "refresh"],
+            [sys.executable, *refresh_command],
             start_new_session=True,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
     return cached
+
+
+def read_cached_limits(cache_path: Path = LIMITS_CACHE_PATH, config_dir: str = "") -> dict:
+    return read_cached(cache_path, [__file__, "refresh", str(cache_path), config_dir])
 
 
 def format_limit_line(limits_data: dict, use_color: bool = False) -> str:
@@ -304,8 +339,13 @@ def format_limit_line(limits_data: dict, use_color: bool = False) -> str:
     return " · ".join(parts)
 
 
+def context_window(model: str, total_tokens: int) -> int:
+    is_extended = bool(EXTENDED_MODEL_PATTERN.search(model)) or total_tokens > STANDARD_CONTEXT_WINDOW
+    return EXTENDED_CONTEXT_WINDOW if is_extended else STANDARD_CONTEXT_WINDOW
+
+
 def read_context_usage_percent(session_uuid: str) -> int | None:
-    for transcript_path in (CLAUDE_HOME / "projects").glob(f"*/{session_uuid}.jsonl"):
+    for transcript_path in find_transcripts(session_uuid):
         try:
             with transcript_path.open("rb") as handle:
                 handle.seek(max(0, transcript_path.stat().st_size - CONTEXT_TAIL_BYTES))
@@ -324,7 +364,7 @@ def read_context_usage_percent(session_uuid: str) -> int | None:
                 )
             except (ValueError, KeyError, TypeError):
                 continue
-            window_size = STANDARD_CONTEXT_WINDOW if total_tokens <= STANDARD_CONTEXT_WINDOW else EXTENDED_CONTEXT_WINDOW
+            window_size = context_window(str(json.loads(line)["message"].get("model", "")), total_tokens)
             return min(100, round(100 * total_tokens / window_size))
     return None
 
@@ -437,7 +477,7 @@ class ChatFeed:
         known_names = set(session_names.values())
         collected: list[ChatMessageDto] = []
 
-        for transcript_path in (CLAUDE_HOME / "projects").glob("*/*.jsonl"):
+        for transcript_path in (path for home in claude_homes() for path in (home / "projects").glob("*/*.jsonl")):
             try:
                 file_size = transcript_path.stat().st_size
                 previous_offset = self.file_offsets.get(transcript_path, 0)
@@ -582,29 +622,48 @@ def run_chat_module(is_once: bool, history_limit: int = CHAT_DEFAULT_HISTORY_LIM
         sys.stdout.write("\033[?25h\033[?1049l")
 
 
-def render_status_view(use_color: bool = False) -> StatusRenderDto:
-    rows = load_labelled_sessions(include_external_tag=True)
-    limit_text = format_limit_line(read_cached_limits(), use_color)
-    header = (f"Limits verbraucht: {limit_text}\n" if limit_text else "Limits: wird geladen…\n") + "● busy · ○ idle · % Kontext\n\n"
+def render_status_view(use_color: bool = False, width: int = STATUS_MIN_WIDTH) -> StatusRenderDto:
+    import subagents  # lokal: beide importieren modules
+    import usage
 
-    def format_context(session_uuid: str) -> str:
-        percent = read_context_usage_percent(session_uuid)
-        return "   - " if percent is None else f"{percent:3d}% "
+    rows = load_labelled_sessions(include_external_tag=True)
+    usage_text = usage.render(usage.collect(usage.detect_uses(), usage.read_always()), width, use_color)
+    agents = subagents.subagents_by_pane_name()
+    separator = "─" * (STATUS_MIN_WIDTH - 2)
+    header = (usage_text + f"\n{separator}\n" if usage_text else "") + "● busy · ○ idle · % Kontext\n\n"
+
+    def format_row(row: LabelledSessionDto) -> str:
+        percent = read_context_usage_percent(row.session_uuid)
+        context = "   - " if percent is None else f"{percent:3d}% "
+        badge = subagents.badge_text(len(agents.get(row.label, [])))
+        if badge and use_color:
+            badge = f"\033[90m{badge}\033[0m"
+        mark = "●" if row.status == SessionStatusEnum.BUSY else "○"
+        return f"{mark} {row.status:5} {context} {row.label}" + (f"  {badge}" if badge else "")
 
     sorted_rows = sorted(rows, key=lambda row: row.status != SessionStatusEnum.BUSY)
-    body = "\n".join(
-        f"{'●' if row.status == SessionStatusEnum.BUSY else '○'} {row.status:5} {format_context(row.session_uuid)} {row.label}"
-        for row in sorted_rows
-    ) or "keine Sessions"
+    body = "\n".join(map(format_row, sorted_rows)) or "keine Sessions"
 
     full_text = header + body
     max_width = max((len(ANSI_ESCAPE_PATTERN.sub("", line)) for line in full_text.splitlines()), default=0)
-    return StatusRenderDto(text=full_text, session_row_count=max(1, len(rows)), max_visible_width=max_width)
+    return StatusRenderDto(text=full_text, line_count=full_text.count("\n") + 1, max_visible_width=max_width)
+
+
+def available_width(pane_ref: str) -> int:
+    """Breite laut Raster, nicht die selbst geschrumpfte: sonst kämen Balken nie zurück."""
+    if pane_ref:
+        result = subprocess.run(
+            ["tmux", "-L", resolve_socket_name(), "display-message", "-p", "-t", pane_ref, "#{@bov_grid_w} #{pane_width}"],
+            capture_output=True, text=True, timeout=TMUX_TIMEOUT_SECONDS,
+        ).stdout.split()
+        if result and result[0].isdigit():
+            return int(result[0])
+    return shutil.get_terminal_size().columns
 
 
 def fit_status_pane(
     pane_ref: str,
-    session_row_count: int,
+    line_count: int,
     max_visible_width: int,
     socket_name: str | None = None,
     is_forced: bool = False,
@@ -665,7 +724,7 @@ def fit_status_pane(
 
     if has_vertical_neighbor:
         max_allowed_height = max(STATUS_MIN_HEIGHT, int(pane_ctx.window_height * STATUS_MAX_HEIGHT_RATIO))
-        target_size = max(STATUS_MIN_HEIGHT, min(STATUS_HEADER_LINES + session_row_count + 1, max_allowed_height))
+        target_size = max(STATUS_MIN_HEIGHT, min(line_count + 1, max_allowed_height))
         if target_size == current_pane.height:
             return
         resize_flag = "-y"
@@ -687,17 +746,21 @@ def fit_status_pane(
 
 
 def run_status_module(is_once: bool) -> None:
+    import subagents
+
     last_dimensions: tuple[int, int] | None = None
     pane_ref = os.environ.get("TMUX_PANE", "")
     while True:
-        rendered = render_status_view(sys.stdout.isatty())
-        current_dimensions = (rendered.session_row_count, rendered.max_visible_width)
+        rendered = render_status_view(sys.stdout.isatty(), available_width(pane_ref))
+        current_dimensions = (rendered.line_count, rendered.max_visible_width)
         if not is_once and pane_ref and current_dimensions != last_dimensions:
-            fit_status_pane(pane_ref, rendered.session_row_count, rendered.max_visible_width)
+            fit_status_pane(pane_ref, rendered.line_count, rendered.max_visible_width)
             last_dimensions = current_dimensions
-        print("\033[2J\033[H" + rendered.text, flush=True)
+        print("\033[2J\033[H" + rendered.text, end="", flush=True)
         if is_once:
+            print()
             return
+        subagents.update_badges()
         time.sleep(STATUS_POLL_SECONDS)
 
 
@@ -705,7 +768,7 @@ if __name__ == "__main__":
     module_arg = (sys.argv[1:2] or [""])[0]
     is_once_flag = "--once" in sys.argv
     if module_arg == "refresh":
-        sys.exit(refresh_limits())
+        sys.exit(refresh_limits(Path(sys.argv[2]), sys.argv[3]) if len(sys.argv) == 4 else refresh_limits())
     if module_arg == ModuleTypeEnum.CHAT:
         run_chat_module(is_once_flag)
     elif module_arg == ModuleTypeEnum.STATUS:

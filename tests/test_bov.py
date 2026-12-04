@@ -567,18 +567,18 @@ type = "status"
 ''')
         r = subprocess.run([sys.executable, str(BOV), "start", str(cfg), "--detach"], env=env, capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
-        # 2 Sessions -> Zielhöhe = 3 + 2 + 1 = 6; @bov_custom bleibt 0
+        # 2 Sessions, kein Verbraucher -> 2 Kopfzeilen + 2 + 1 = 5; @bov_custom bleibt 0
         g = self._pane_geo("S")
-        self.assertEqual(g["Status"][2], 6)
+        self.assertEqual(g["Status"][2], 5)
         self.assertGreater(g["c2"][2], 30)  # Nachbar darüber erbt den freien Platz
         self.assertEqual(tmux("show-options", "-wqv", "-t", f"{SOCK}:=S", "@bov_custom"), ["0"])
-        # Live-Wachstum: 6 Sessions -> Höhe wächst automatisch auf 3 + 6 + 1 = 10
+        # Live-Wachstum: 6 Sessions -> Höhe wächst automatisch auf 2 + 6 + 1 = 9
         self._home([f"s{i}" for i in range(1, 7)])
         for _ in range(25):
-            if self._pane_geo("S")["Status"][2] == 10:
+            if self._pane_geo("S")["Status"][2] == 9:
                 break
             time.sleep(0.2)
-        self.assertEqual(self._pane_geo("S")["Status"][2], 10)
+        self.assertEqual(self._pane_geo("S")["Status"][2], 9)
         # Obergrenze: 25 Sessions -> gedeckelt auf max 40% der Fensterhöhe (49 * 0.4 = 19)
         self._home([f"s{i}" for i in range(1, 26)])
         for _ in range(25):

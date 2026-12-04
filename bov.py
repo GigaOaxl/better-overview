@@ -19,6 +19,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import control
 import grids
 import modules
+import subagents
+import usage
 
 # Dedicated tmux socket keeps bov isolated from the user's regular tmux server.
 SOCKET_NAME = SESSION_NAME = os.environ.get("BOV_SOCK", "bov")
@@ -62,6 +64,11 @@ class ThemeSpecDto:
     border_format: str
     status_left: str
 
+
+# Kästchen rechts in der Rahmenzeile; leer = ganz weg.
+SUBAGENT_BADGE = "#{{?@bov_sub,#[align=right]{start}#[fg=black]#[bg=colour109] #{{@bov_sub}} #[default]{end},}}"
+# Ab dieser tmux-Version ist ein einzelner Bereich der Rahmenzeile anklickbar (range=control).
+CLICKABLE_TOP_VERSION = (3, 7)
 
 THEMES: dict[str, ThemeSpecDto] = {
     ThemeNameEnum.ASCII: ThemeSpecDto(
@@ -291,13 +298,30 @@ def load(path: str | Path) -> AppConfigDto:
     )
 
 
+def supports_clickable_top(version: str) -> bool:
+    found = re.search(r"(\d+)\.(\d+)", version)
+    return bool(found) and (int(found[1]), int(found[2])) >= CLICKABLE_TOP_VERSION
+
+
+def border_options(version: str, border_format: str) -> tuple[str, str]:
+    """(Position, Format): neues tmux oben mit klickbarem Kästchen, älteres unten (oben meldet es keine Klicks)."""
+    is_top = supports_clickable_top(version)
+    badge = SUBAGENT_BADGE.format(start="#[range=control|9]" if is_top else "", end="#[norange]" if is_top else "")
+    return ("top" if is_top else "bottom"), border_format + badge
+
+
+def server_version() -> str:
+    return run_tmux("display-message", "-p", "#{version}")
+
+
 def apply_theme(theme_name: str) -> None:
     theme = THEMES[theme_name]
     status_bg = theme.active_color if theme.active_color != "default" else "white"
+    border_position, border_format = border_options(server_version(), theme.border_format)
     options = (
         ("pane-border-lines", theme.border_lines),
-        ("pane-border-status", "top"),
-        ("pane-border-format", theme.border_format),
+        ("pane-border-status", border_position),
+        ("pane-border-format", border_format),
         ("pane-border-style", f"fg={theme.border_color}"),
         ("pane-active-border-style", f"fg={theme.active_color},bold"),
         ("status-style", f"fg=black,bg={status_bg}"),
@@ -319,8 +343,24 @@ def apply_global_style(config: AppConfigDto) -> None:
     )
     for key, value in base_options:
         run_tmux("set-option", "-g", key, value)
-    if config.is_status_enabled:
-        run_tmux("set-option", "-g", "status-right", f"#(python3 {SCRIPT_PATH} status) %H:%M")
+    apply_status_right(config.is_status_enabled)
+
+
+def apply_status_right(is_status_enabled: bool) -> None:
+    # status-right ist zugleich der Taktgeber für die Unteragenten-Kästchen (läuft alle STATUS_INTERVAL_SECONDS).
+    badges = f"#(BOV_SOCK={SOCKET_NAME} python3 {SCRIPT_PATH} badges)"
+    status = f"#(BOV_SOCK={SOCKET_NAME} python3 {SCRIPT_PATH} status) " if is_status_enabled else ""
+    run_tmux("set-option", "-g", "status-right", f"{badges}{status}%H:%M")
+
+
+def refresh_running_server() -> None:
+    """Beim Wiederankoppeln Aussehen, Tasten und Hooks nachziehen, ohne dass Sessions neu starten."""
+    theme_name = run_tmux("show-options", "-gqv", "@bov_theme")
+    if theme_name in THEMES:
+        apply_theme(theme_name)
+    apply_status_right(" status)" in run_tmux("show-options", "-gqv", "status-right"))
+    register_keybindings()
+    register_hooks()
 
 
 def format_status_bar() -> str:
@@ -329,7 +369,7 @@ def format_status_bar() -> str:
     idle_labels = [row.label for row in rows if row.status != modules.SessionStatusEnum.BUSY]
 
     summary = f"{len(busy_labels)} arbeiten, {len(idle_labels)} warten" if rows else "keine Sessions"
-    limit_text = modules.format_limit_line(modules.read_cached_limits())
+    limit_text = usage.format_claude_limits(usage.collect_claude(usage.detect_uses(), usage.read_always()))
     if limit_text:
         summary = f"{limit_text} | {summary}"
 
@@ -351,12 +391,12 @@ def fit_status_panes_in_window(window_ref: str) -> None:
     if not status_panes:
         return
 
-    rendered = modules.render_status_view(use_color=False)
     for pane_ref, _, pane_width in status_panes:
+        rendered = modules.render_status_view(use_color=False, width=int(pane_width))
         run_tmux("set-option", "-p", "-t", pane_ref, "@bov_grid_w", pane_width)
         modules.fit_status_pane(
             pane_ref,
-            rendered.session_row_count,
+            rendered.line_count,
             rendered.max_visible_width,
             socket_name=SOCKET_NAME,
             is_forced=True,
@@ -472,9 +512,15 @@ def register_keybindings() -> None:
     run_tmux("bind-key", "-n", "F1", "run-shell", open_menu_cmd)
     run_tmux("bind-key", "m", "run-shell", open_menu_cmd)
     run_tmux("bind-key", "-n", "MouseDown1StatusLeft", "run-shell", open_menu_cmd)
-    active_theme = run_tmux("show-options", "-gqv", "@bov_theme")
-    theme_spec = THEMES.get(active_theme, THEMES[ThemeNameEnum.NORTON])
-    run_tmux("set-option", "-g", "status-left", theme_spec.status_left)
+    open_agents_cmd = f"BOV_SOCK={SOCKET_NAME} python3 {SCRIPT_PATH} agents"
+    run_tmux("bind-key", "u", "run-shell", "-b", f"{open_agents_cmd} '#{{pane_id}}' '#{{client_name}}'")
+    click_cmd = f"{open_agents_cmd} '#{{pane_id}}' '#{{client_name}}'"
+    if supports_clickable_top(server_version()):
+        run_tmux("bind-key", "-n", "MouseDown1Control9", "run-shell", "-b", "-t", "=", click_cmd)
+    else:
+        # Up statt Down: Ziehen an der Linie (Größe ändern) endet mit DragEnd und öffnet nichts.
+        run_tmux("bind-key", "-n", "MouseUp1Border", "if-shell", "-F", "-t", "=", "#{@bov_sub}",
+                 f'run-shell -b -t = "{click_cmd}"')
 
 
 def register_hooks() -> None:
@@ -722,6 +768,11 @@ def show_menu(client_name: str, page: str = "") -> None:
             "Wer ist Haupt-Session?", "h",
             f'display-message -d {MENU_ERROR_DURATION_MS} "Haupt-Session: #{{?@bov_lead,#{{@bov_lead}},keine (setzen: im Terminal außerhalb von bov: bov lead <name>)}}"',
         ]
+    elif page == "always":
+        title = "Verbrauch immer anzeigen"
+        chosen = usage.read_always()
+        for index, (provider, (label, _)) in enumerate(usage.PROVIDERS.items(), 1):
+            items.extend([f"{'[x]' if provider in chosen else '[ ]'} {label}", str(index), run_action("always", provider)])
     elif page == "theme":
         title = "Aussehen wählen"
         for index, theme_name in enumerate(THEMES, 1):
@@ -739,6 +790,8 @@ def show_menu(client_name: str, page: str = "") -> None:
             "Anordnung ändern…", "a", submenu("layout"),
             "Aussehen (Theme) wechseln…", "g", submenu("theme"),
             "Info-Felder öffnen… (Chat, Status, Protokoll)", "i", submenu("info"),
+            "Verbrauch immer anzeigen…", "v", submenu("always"),
+            "Unteragenten der aktiven Session…", "u", run_action("agents", "'#{pane_id}'", f"'{client_name}'"),
             "", "", "",
             "-#[bold]Aufräumen", "", "",
             "Diese Session schließen (die gerade aktive)", "x", run_action("drop", "'#{pane_id}'"),
@@ -832,7 +885,8 @@ USAGE = """bov: mehrere KI-Sessions in einem Fenster
   bov lead [<name> [ziele..] | --off]   Haupt-Session (nur von außerhalb)
   bov send <name> <text>      (nur Haupt-Session) Text eintippen
   bov read <name> [zeilen]    (nur Haupt-Session) Inhalt lesen
-  bov status | bov stop"""
+  bov always [anbieter]       Verbrauch auch ohne Nutzung anzeigen
+  bov status | bov stop       (Unteragenten ansehen: Prefix u)"""
 
 
 def exit_with_usage(reason: str | None = None) -> None:
@@ -854,8 +908,7 @@ def main() -> None:
 
     if command == "start":
         if not argv[1:] and is_server_alive() and not is_detached:
-            register_keybindings()
-            register_hooks()
+            refresh_running_server()
             attach_to_server()
             return
         config_candidates = (Path("bov.toml"), Path.home() / ".bov" / "bov.toml")
@@ -980,6 +1033,20 @@ def main() -> None:
         print(output)
     elif command == "status":
         print(format_status_bar())
+    elif command == "agents" and len(argv) == 3:
+        pane = argv[1]
+        viewer = f"BOV_SOCK={SOCKET_NAME} python3 {SCRIPT_PATH.parent / 'subagents.py'} view {shlex.quote(pane)}"
+        run_tmux("display-popup", "-E", "-w", "80%", "-h", "70%", "-T", " Unteragenten ", "-c", argv[2], "-t", pane, viewer)
+    elif command == "badges":
+        subagents.update_badges()
+        usage.detect_uses()  # im Takt nachsehen, damit auch kurze Helfer-Aufrufe gemerkt werden
+    elif command == "always" and len(argv) <= 2:
+        if len(argv) == 1:
+            print(", ".join(usage.read_always()) or "nichts fest eingeblendet")
+        elif argv[1] in usage.PROVIDERS:
+            print(f"bov: {argv[1]} wird {'immer' if usage.toggle_always(argv[1]) else 'nur bei Nutzung'} angezeigt")
+        else:
+            sys.exit(f"bov: unbekannter Anbieter '{argv[1]}' (gibt es: {', '.join(usage.PROVIDERS)})")
     elif command == "stop":
         run_tmux("kill-server")
     else:

@@ -37,7 +37,7 @@ Technische Details stehen in [docs/architecture.md](docs/architecture.md).
 ## Voraussetzungen & Installation
 
 - Linux oder Windows mit WSL2 (eine eigene Lösung für Windows ohne tmux wird später geprüft)
-- `tmux` ab Version 3.2
+- `tmux` ab Version 3.2 (ab 3.7 für das anklickbare Unteragenten-Kästchen oben rechts)
 - Python ab Version 3.11
 - Optional (nur Linux, experimentell): `reptyr` und `gdb`, wenn `bov grab` laufende Sessions ohne Neustart umziehen soll
 
@@ -105,7 +105,7 @@ Statt `cmd` kann eine Session ein `type`-Feld angeben, um ein lesendes Info-Fens
 | `type` | Anzeige |
 |---|---|
 | `chat` | Verlauf von Nachrichten zwischen Claude-Sessions (`SendMessage`), inkrementell aus `~/.claude/projects/*/*.jsonl` gelesen und zwischen Sender und Empfänger dedupliziert. Tasten: `Hoch/Runter` wählen, `Enter` auf-/zuklappen, `e` alle umschalten, `q` beenden. |
-| `status` | Live-Liste laufender Claude-Code-Sessions (`busy`/`idle`), Kontextfüllung in %, Verbundname sowie 5h- und Wochenlimit (gecacht aus `claude -p /usage`). Passt seine Pane-Größe automatisch an den Inhalt an. |
+| `status` | Live-Liste laufender Claude-Code-Sessions (`busy`/`idle`), Kontextfüllung in %, Verbundname und der [Verbrauch je Anbieter](#verbrauch-je-anbieter-und-unteragenten). Passt seine Pane-Größe automatisch an den Inhalt an. |
 
 ```toml
 [[verbund.session]]
@@ -120,6 +120,16 @@ type = "status"
 ![Agenten-Chat und Status-Modul](docs/screenshots/04-chat-and-status.png)
 
 *(Demo-Screenshot mit fiktiven Nachrichten und Session-Daten. Das lokale Dateiformat von Claude Code ist beobachtet, nicht offiziell dokumentiert; unbekannte oder defekte Zeilen werden übersprungen.)*
+
+## Verbrauch je Anbieter und Unteragenten
+
+![Verbrauch je Anbieter und Unteragenten-Kästchen](docs/screenshots/05-usage-and-subagents.png)
+
+*(Demo-Screenshot mit erfundenen Zahlen, tmux 3.8.)*
+
+Das `status`-Fenster zeigt den Verbrauch der Anbieter, die eine Session in `bov` gerade nutzt: Claude (auch mehrere Konten), Cursor (alle 5 Minuten per `/usage` in einem unsichtbaren Fenster gelesen), Codex (aus seinen eigenen Sitzungsdateien, sobald er Limits gespeichert hat), Antigravity (`agy usage`) und lokale Modelle. Von einer Session aufgerufene Helfer bleiben stehen, bis diese Session geschlossen wird. Im Menü "Verbrauch immer anzeigen" (oder `bov always <anbieter>`) wird ein Anbieter dauerhaft eingeblendet.
+
+Laufen in einer Session Claude-Unteragenten, steht `+N Unteragenten` in ihrer Rahmenzeile; Klick (oder `Strg+b u`) öffnet ein Nur-Lese-Fenster. Ab tmux 3.7 sitzt das Kästchen oben rechts und nur das Kästchen ist anklickbar. Älteres tmux zeigt die Rahmenzeile unten, dort ist die ganze Zeile klickbar (eine senkrechte Trennlinie zählt zur Session links davon).
 
 ## Laufende Sessions übernehmen (`bov grab` & `adopt.py`)
 
@@ -201,6 +211,7 @@ type = "chat"
 | `bov send <name> <text> [--no-enter]` | Text an Ziel-Pane senden (nur aus der Haupt-Session) |
 | `bov read <name> [zeilen]` | Letzte `N` Zeilen (1 bis 500, Standard 40) einer Session lesen (nur Haupt-Session) |
 | `bov status` | Aktuellen Zustand laufender Claude-Code-Sessions ausgeben |
+| `bov always [claude\|cursor\|codex\|agy\|lokal]` | Dauerhaft angezeigte Anbieter ansehen oder umschalten |
 | `bov stop` | Den `bov`-tmux-Server beenden |
 | `bov help` | Befehlsübersicht anzeigen |
 
@@ -216,7 +227,7 @@ Umgebungsvariablen:
 
 ## Tests & Doku
 
-Testsuite ausführen (47 Tests gegen ein echtes, isoliertes tmux, das danach selbst aufräumt):
+Testsuite ausführen (gegen ein echtes, isoliertes tmux, das danach selbst aufräumt):
 
 ```bash
 python3 -m unittest discover -s tests

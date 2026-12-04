@@ -4,7 +4,10 @@ Most parts of `better-overview` (`bov`) are read-only. The two features that per
 
 ## 1. Read-Only Defaults
 
-- The status bar, `status` module, and `chat` module only read files under `~/.claude/sessions/` and `~/.claude/projects/`.
+- The `chat` module and the subagent popup only read Claude Code files (`sessions/` and `projects/` in your Claude config folders).
+- The status bar and `status` module additionally read, for processes running in `bov` panes: `CLAUDE_CONFIG_DIR` from `/proc/<pid>/environ`, the `Bash` commands in their Claude transcripts (to notice called helpers such as `codex` or `agy`), Codex session files, and the `session` table of the opencode database (opened read-only; other tables hold credentials and are not queried).
+- To get quotas they start the vendors' own tools in the background: `claude -p /usage`, `agy usage`, and `cursor-agent` in a hidden tmux server. For Cursor, `bov` confirms "trust this folder" only for its own empty folder `~/.bov/cursor-abfrage` and presses Enter only once the `/usage` command is offered, so no prompt is sent to a model.
+- Results are cached under `~/.bov/`.
 - Control characters and escape sequences are stripped from transcript lines before rendering in `chat`.
 - Concurrent `bov add` calls are serialized via `~/.bov/lock` (`fcntl.flock`).
 

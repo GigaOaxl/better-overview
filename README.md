@@ -14,7 +14,8 @@ When you run several CLI agents at once in separate terminal tabs, you lose trac
 - Written in plain Python 3.11+ using only the standard library. No third-party runtime packages are needed.
 - Works with any terminal command: Claude Code, Gemini CLI, Codex, bash/zsh, log tailers, dev servers.
 - Sessions are added manually or picked via `bov grab`. Nothing is taken over automatically.
-- Includes read-only info panes for live Claude Code session status (busy/idle, context fill %, 5h/weekly quota) and cross-session agent chat logs.
+- Includes read-only info panes for live Claude Code session status (busy/idle, context fill %), usage per AI provider and cross-session agent chat logs.
+- Shows running Claude Code subagents per session and lets you watch them in a popup.
 - Running `bov` without a config file starts an interactive setup prompt.
 
 ## Structure
@@ -37,7 +38,7 @@ More technical details are in [docs/architecture.md](docs/architecture.md).
 ## Requirements & Installation
 
 - Linux or Windows with WSL2 (a separate native Windows approach without tmux may follow later)
-- `tmux` 3.2 or newer
+- `tmux` 3.2 or newer (3.7 or newer for the clickable subagent box in the top right corner of a session)
 - Python 3.11 or newer
 - Optional (Linux only, experimental): `reptyr` and `gdb` if you want `bov grab` to move running sessions without restarting them
 
@@ -105,7 +106,7 @@ Instead of `cmd`, a session entry can set `type` to open a read-only info pane:
 | `type` | What it shows |
 |---|---|
 | `chat` | Cross-session messages (`SendMessage`) read incrementally from `~/.claude/projects/*/*.jsonl` and deduplicated between sender and receiver. Keys: `Up/Down` to select, `Enter` to expand/collapse, `e` to expand/collapse all, `q` to quit. |
-| `status` | Live list of running Claude Code sessions (`busy`/`idle`), context window usage in %, workspace name, and 5h/weekly quota usage (cached from `claude -p /usage`). Resizes its pane to fit the content. |
+| `status` | Live list of running Claude Code sessions (`busy`/`idle`), context window usage in %, workspace name, and [usage per provider](#usage-per-provider-and-subagents). Resizes its pane to fit the content. |
 
 ```toml
 [[verbund.session]]
@@ -120,6 +121,16 @@ type = "status"
 ![Agent Chat and Status modules](docs/screenshots/04-chat-and-status.png)
 
 *(Demo screenshot with synthetic messages and session data. Claude Code's local file format is observed rather than officially documented, so unknown or malformed lines are ignored safely.)*
+
+## Usage per Provider and Subagents
+
+![Usage per provider and subagent box](docs/screenshots/05-usage-and-subagents.png)
+
+*(Demo screenshot with made-up numbers, tmux 3.8.)*
+
+The `status` pane shows consumption for providers that a session in `bov` is using: Claude (several accounts), Cursor (read via `/usage` in a hidden window every 5 minutes), Codex (from its own session files, once it has recorded limits), Antigravity (`agy usage`) and local models. Helpers a session has called stay listed until that session is closed. Menu "Verbrauch immer anzeigen" (or `bov always <provider>`) pins a provider permanently.
+
+A session with running Claude Code subagents shows `+N Unteragenten` in its border line; click it (or `Ctrl+b u`) for a read-only popup. With tmux 3.7+ the box sits top right and only the box is clickable. Older tmux puts the border line at the bottom and the whole line is clickable (a vertical divider counts for the pane to its left).
 
 ## Moving Running Sessions (`bov grab` & `adopt.py`)
 
@@ -203,6 +214,7 @@ Note: The TOML table keys are `[[verbund]]` and `[[verbund.session]]`.
 | `bov send <name> <text> [--no-enter]` | Send text to a target pane (only from the lead pane) |
 | `bov read <name> [lines]` | Read the last `N` lines (1 to 500, default 40) of a target pane (lead only) |
 | `bov status` | Print current Claude Code session status |
+| `bov always [claude\|cursor\|codex\|agy\|lokal]` | Show or toggle providers that are always listed |
 | `bov stop` | Stop the `bov` tmux server |
 | `bov help` | Show command summary |
 
@@ -218,7 +230,7 @@ Environment variables:
 
 ## Tests & Docs
 
-Run the test suite (47 tests running against a real isolated tmux server that cleans up afterwards):
+Run the test suite (they run against a real isolated tmux server that cleans up afterwards):
 
 ```bash
 python3 -m unittest discover -s tests

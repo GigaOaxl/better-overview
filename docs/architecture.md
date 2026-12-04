@@ -16,6 +16,8 @@ Python only starts and manages the tmux workspace; tmux handles terminal renderi
 | `bov.py` | CLI entry point, TOML validation, tmux orchestration, interactive setup prompt, F1/click menu, themes, hooks. |
 | `grids.py` | Layout calculator that outputs tmux layout strings (including the 16-bit tmux layout checksum) for 11 named snap-grids without invoking tmux. |
 | `modules.py` | Read-only pane modules (`chat` and `status`), session discovery from `~/.claude/sessions`, context % calculation, cached quota lookup (`claude -p /usage`), and pane auto-sizing. |
+| `usage.py` | Detects which providers the `bov` panes use, remembers called helpers until the pane closes, and reads or queries quotas and local costs. |
+| `subagents.py` | Counts running Claude Code subagents per pane (`@bov_sub`) and renders the read-only popup. |
 | `control.py` | Lead-session checks (`send`/`read`), `/proc` ancestor checks, file locking (`fcntl.flock`), confirmation-text filtering, prompt detection, and escaped audit logs. |
 | `adopt.py` | Optional Linux-only live process adoption (`setpgid`, `reptyr`, `epoll_ctl`, and a grouped tmux mirror session). |
 | `tools/ansi2png.py` | Converts `tmux capture-pane -e` ANSI output into PNG screenshots (uses Pillow, only needed for generating docs screenshots). |
@@ -33,6 +35,7 @@ Python only starts and manages the tmux workspace; tmux handles terminal renderi
 - Reads `~/.claude/sessions/*.json` and checks whether each PID exists in `/proc/<pid>`.
 - Maps Claude PIDs to `bov` pane names via `ps` and `tmux list-panes`, including PIDs moved via `adopt.py`/`reptyr`.
 - Reads the end of each session transcript (`~/.claude/projects/*/*.jsonl`) to estimate context fill percentage (against a 200k or 1M token window).
+- Shows usage per provider (`usage.py`) only for providers in use or pinned with `bov always`.
 - Caches 5-hour and weekly quota usage in `~/.bov/limits.json` via a background `claude -p /usage --no-session-persistence` call (rate-limited with a lock file).
 - Resizes its own pane to match the rendered content height or width.
 

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "better-overview"
-version = "0.1.0"
+version = "0.2.0"
 description = "tmux workspace launcher for running multiple AI CLI sessions (Claude Code, Gemini, Codex, shells) in one terminal"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -31,4 +31,4 @@ Homepage = "https://github.com/GigaOaxl/better-overview"
 Repository = "https://github.com/GigaOaxl/better-overview"
 
 [tool.setuptools]
-py-modules = ["bov", "adopt", "control", "grids", "modules"]
+py-modules = ["bov", "adopt", "control", "grids", "modules", "subagents", "usage"]

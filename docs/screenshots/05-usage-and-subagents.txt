@@ -1,0 +1,18 @@
+-- +[ haupt ]+ --------------------------------------------------------------------------------------------------------- +2 Unteragenten +-- +[ Status ]+ ------------------------------------
+> Pruefe das Projekt mit zwei Unteragenten.                                                                                              |CLAUDE
+                                                                                                                                         |  standard  5h   2% ░░░░░░░░░░ bis Dec 5, 2:10am
+  Zwei Unteragenten gestartet.                                                                                                           |            Woche  84% ████████░░ bis Dec 9, 9am
+  agy und Cursor helfen mit.                                                                                                             |CURSOR
+                                                                                                                                         |  enthalten    gesamt  41% ████░░░░░░ bis 24. Dez.
+                                                                                                                                         |               intern/Auto  22% ██░░░░░░░░
+                                                                                                                                         |               extern/API  67% ███████░░░
+                                                                                                                                         |  nach Bedarf  $3.20
+                                                                                                                                         |AGY
+                                                                                                                                         |  Gemini  5h  34% ███░░░░░░░ bis 12-05 02:10Z
+                                                                                                                                         |          Woche  12% █░░░░░░░░░ bis 12-09 09:00Z
+                                                                                                                                         |────────────────────────────────────────
+                                                                                                                                         |● busy · ○ idle · % Kontext
+                                                                                                                                         |
+                                                                                                                                         |● busy     -  haupt  +2 Unteragenten
+                                                                                                                                         |
+ [ Menue anklicken ] 1:V*                                                                                                                5h 2% · Woche 84% | 1 arbeiten, 0 warten: haupt 22:18
