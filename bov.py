@@ -521,6 +521,16 @@ def register_keybindings() -> None:
         # Up statt Down: Ziehen an der Linie (Größe ändern) endet mit DragEnd und öffnet nichts.
         run_tmux("bind-key", "-n", "MouseUp1Border", "if-shell", "-F", "-t", "=", "#{@bov_sub}",
                  f'run-shell -b -t = "{click_cmd}"')
+    register_drag_swap()
+
+
+def register_drag_swap() -> None:
+    """Strg+Ziehen: Feld irgendwo greifen und auf einem anderen loslassen tauscht die Plätze."""
+    run_tmux("bind-key", "-n", "C-MouseDown1Pane", "select-pane", "-m", "-t", "=")
+    run_tmux("bind-key", "-n", "C-MouseUp1Pane", "select-pane", "-M")  # reiner Klick ohne Ziehen: Marke weg
+    drop_cmd = f"BOV_SOCK={SOCKET_NAME} python3 {SCRIPT_PATH} dragswap '#{{pane_id}}'"
+    for key in ("C-MouseDragEnd1Pane", "C-MouseDragEnd1Border"):
+        run_tmux("bind-key", "-n", key, "run-shell", "-b", "-t", "=", drop_cmd)
 
 
 def register_hooks() -> None:
@@ -897,6 +907,17 @@ def active_workspace_name() -> str:
     return run_tmux("display-message", "-p", "-t", f"{SESSION_NAME}:", "#{window_name}")
 
 
+def swap_panes(first_name: str, second_name: str) -> None:
+    first_pane = find_pane_ref(first_name)
+    second_pane = find_pane_ref(second_name)
+    affected_windows = list(
+        dict.fromkeys(run_tmux("display-message", "-p", "-t", ref, "#{window_id}") for ref in (first_pane, second_pane))
+    )
+    run_tmux("swap-pane", "-d", "-s", first_pane, "-t", second_pane)
+    for window_ref in affected_windows:
+        apply_layout(window_ref)
+
+
 def main() -> None:
     is_detached = "--detach" in sys.argv
     argv = [arg for arg in sys.argv[1:] if arg != "--detach"]
@@ -969,15 +990,14 @@ def main() -> None:
                 relayout_all_windows(is_changed_only=True)
             else:
                 print("bov: letzte Session entfernt, bov-Server beendet")
+    elif command == "dragswap" and len(argv) == 2:
+        marked = [l.split()[0] for l in run_tmux("list-panes", "-a", "-F", "#{pane_id} #{pane_marked}").splitlines() if l.endswith(" 1")]
+        if marked:
+            run_tmux("select-pane", "-M")
+            if marked[0] != argv[1]:
+                swap_panes(marked[0], argv[1])
     elif command == "swap" and len(argv) == 3:
-        first_pane = find_pane_ref(argv[1])
-        second_pane = find_pane_ref(argv[2])
-        affected_windows = list(
-            dict.fromkeys(run_tmux("display-message", "-p", "-t", ref, "#{window_id}") for ref in (first_pane, second_pane))
-        )
-        run_tmux("swap-pane", "-d", "-s", first_pane, "-t", second_pane)
-        for window_ref in affected_windows:
-            apply_layout(window_ref)
+        swap_panes(argv[1], argv[2])
     elif command == "move" and len(argv) == 3:
         pane_ref = find_pane_ref(argv[1])
         destination_workspace = argv[2]
