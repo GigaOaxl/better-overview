@@ -532,6 +532,7 @@ def register_keybindings() -> None:
     # Up statt Down: Ziehen an der Linie (Größe ändern) endet mit DragEnd und öffnet nichts.
     # Klick auf Titelzeile: Feld markieren, zweiter Klick auf anderes Feld tauscht (ersten Klick nochmal = abbrechen).
     swap_cmd = f"run-shell -b -t = \"BOV_SOCK={SOCKET_NAME} python3 {SCRIPT_PATH} clickswap '#{{pane_id}}' '#{{client_name}}'\""
+    run_tmux("bind-key", "-n", "F2", "run-shell", "-b", f"BOV_SOCK={SOCKET_NAME} python3 {SCRIPT_PATH} clickswap '#{{pane_id}}' '#{{client_name}}'")
     run_tmux("bind-key", "-n", "MouseUp1Border", "if-shell", "-F", "-t", "=", "#{@bov_sub}", sub_cmd, swap_cmd)
 
 
