@@ -307,7 +307,8 @@ def border_options(version: str, border_format: str) -> tuple[str, str]:
     """(Position, Format): neues tmux oben mit klickbarem Kästchen, älteres unten (oben meldet es keine Klicks)."""
     is_top = supports_clickable_top(version)
     badge = SUBAGENT_BADGE.format(start="#[range=control|9]" if is_top else "", end="#[norange]" if is_top else "")
-    return ("top" if is_top else "bottom"), border_format + badge
+    marked = "#{?pane_marked,#[bg=yellow#,fg=black] ⇄ #{@bov_name}: Ziel anklicken #[default],#{@bov_name}}"
+    return ("top" if is_top else "bottom"), border_format.replace("#{@bov_name}", marked) + badge
 
 
 def server_version() -> str:
