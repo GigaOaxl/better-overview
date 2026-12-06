@@ -517,20 +517,13 @@ def register_keybindings() -> None:
     click_cmd = f"{open_agents_cmd} '#{{pane_id}}' '#{{client_name}}'"
     if supports_clickable_top(server_version()):
         run_tmux("bind-key", "-n", "MouseDown1Control9", "run-shell", "-b", "-t", "=", click_cmd)
+        sub_cmd = "display-message -p ''"
     else:
-        # Up statt Down: Ziehen an der Linie (Größe ändern) endet mit DragEnd und öffnet nichts.
-        run_tmux("bind-key", "-n", "MouseUp1Border", "if-shell", "-F", "-t", "=", "#{@bov_sub}",
-                 f'run-shell -b -t = "{click_cmd}"')
-    register_drag_swap()
-
-
-def register_drag_swap() -> None:
-    """Strg+Ziehen: Feld irgendwo greifen und auf einem anderen loslassen tauscht die Plätze."""
-    run_tmux("bind-key", "-n", "C-MouseDown1Pane", "select-pane", "-m", "-t", "=")
-    run_tmux("bind-key", "-n", "C-MouseUp1Pane", "select-pane", "-M")  # reiner Klick ohne Ziehen: Marke weg
-    drop_cmd = f"BOV_SOCK={SOCKET_NAME} python3 {SCRIPT_PATH} dragswap '#{{pane_id}}'"
-    for key in ("C-MouseDragEnd1Pane", "C-MouseDragEnd1Border"):
-        run_tmux("bind-key", "-n", key, "run-shell", "-b", "-t", "=", drop_cmd)
+        sub_cmd = f'run-shell -b -t = "{click_cmd}"'
+    # Up statt Down: Ziehen an der Linie (Größe ändern) endet mit DragEnd und öffnet nichts.
+    # Klick auf Titelzeile: Feld markieren, zweiter Klick auf anderes Feld tauscht (ersten Klick nochmal = abbrechen).
+    swap_cmd = f"run-shell -b -t = \"BOV_SOCK={SOCKET_NAME} python3 {SCRIPT_PATH} clickswap '#{{pane_id}}' '#{{client_name}}'\""
+    run_tmux("bind-key", "-n", "MouseUp1Border", "if-shell", "-F", "-t", "=", "#{@bov_sub}", sub_cmd, swap_cmd)
 
 
 def register_hooks() -> None:
@@ -990,9 +983,12 @@ def main() -> None:
                 relayout_all_windows(is_changed_only=True)
             else:
                 print("bov: letzte Session entfernt, bov-Server beendet")
-    elif command == "dragswap" and len(argv) == 2:
+    elif command == "clickswap" and len(argv) == 3:
         marked = [l.split()[0] for l in run_tmux("list-panes", "-a", "-F", "#{pane_id} #{pane_marked}").splitlines() if l.endswith(" 1")]
-        if marked:
+        if not marked:
+            run_tmux("select-pane", "-m", "-t", argv[1])
+            run_tmux("display-message", "-c", argv[2], "-d", "4000", "Feld markiert: Titelzeile eines anderen Feldes anklicken zum Tauschen (nochmal dasselbe = abbrechen)")
+        else:
             run_tmux("select-pane", "-M")
             if marked[0] != argv[1]:
                 swap_panes(marked[0], argv[1])

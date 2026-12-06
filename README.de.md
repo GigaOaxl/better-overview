@@ -129,7 +129,7 @@ type = "status"
 
 Das `status`-Fenster zeigt den Verbrauch der Anbieter, die eine Session in `bov` gerade nutzt: Claude (auch mehrere Konten), Cursor (alle 5 Minuten per `/usage` in einem unsichtbaren Fenster gelesen), Codex (aus seinen eigenen Sitzungsdateien, sobald er Limits gespeichert hat), Antigravity (`agy usage`) und lokale Modelle. Von einer Session aufgerufene Helfer bleiben stehen, bis diese Session geschlossen wird. Im Menü "Verbrauch immer anzeigen" (oder `bov always <anbieter>`) wird ein Anbieter dauerhaft eingeblendet.
 
-**Sessions per Maus tauschen:** `Strg` gedrückt halten, ein Feld ziehen und auf einem anderen loslassen. Die beiden tauschen die Plätze (wie `bov swap`).
+**Sessions per Maus tauschen:** Titelzeile eines Feldes anklicken (Feld ist markiert), dann die Titelzeile eines anderen anklicken. Die beiden tauschen die Plätze (wie `bov swap`). Nochmal dasselbe Feld anklicken bricht ab.
 
 Laufen in einer Session Claude-Unteragenten, steht `+N Unteragenten` in ihrer Rahmenzeile; Klick (oder `Strg+b u`) öffnet ein Nur-Lese-Fenster. Ab tmux 3.7 sitzt das Kästchen oben rechts und nur das Kästchen ist anklickbar. Älteres tmux zeigt die Rahmenzeile unten, dort ist die ganze Zeile klickbar (eine senkrechte Trennlinie zählt zur Session links davon).
 
