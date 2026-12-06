@@ -130,6 +130,8 @@ type = "status"
 
 The `status` pane shows consumption for providers that a session in `bov` is using: Claude (several accounts), Cursor (read via `/usage` in a hidden window every 5 minutes), Codex (from its own session files, once it has recorded limits), Antigravity (`agy usage`) and local models. Helpers a session has called stay listed until that session is closed. Menu "Verbrauch immer anzeigen" (or `bov always <provider>`) pins a provider permanently.
 
+**Swapping sessions:** click a pane and press `F2` (its name turns yellow), then click another pane and press `F2`: the two swap places (like `bov swap`). Cancel with `F2` in the marked pane or `Shift+F2` anywhere. Swapping works within one workspace only. If the border line is at the bottom (tmux below 3.7), clicking the title line works instead of `F2`.
+
 A session with running Claude Code subagents shows `+N Unteragenten` in its border line; click it (or `Ctrl+b u`) for a read-only popup. With tmux 3.7+ the box sits top right and only the box is clickable. Older tmux puts the border line at the bottom and the whole line is clickable (a vertical divider counts for the pane to its left).
 
 ## Moving Running Sessions (`bov grab` & `adopt.py`)
@@ -180,6 +182,7 @@ Copy [bov.example.toml](bov.example.toml) (or [bov.beispiel.toml](bov.beispiel.t
 
 ```toml
 theme = "norton"   # ascii | norton
+border = "top"     # auto | top | bottom: position of the name line (auto: depends on the tmux version)
 status = true      # show live Claude session state in the status bar
 
 [[verbund]]

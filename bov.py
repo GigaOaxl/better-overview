@@ -532,6 +532,7 @@ def register_keybindings() -> None:
     # Up statt Down: Ziehen an der Linie (Größe ändern) endet mit DragEnd und öffnet nichts.
     # Klick auf Titelzeile: Feld markieren, zweiter Klick auf anderes Feld tauscht (ersten Klick nochmal = abbrechen).
     swap_cmd = f"run-shell -b -t = \"BOV_SOCK={SOCKET_NAME} python3 {SCRIPT_PATH} clickswap '#{{pane_id}}' '#{{client_name}}'\""
+    run_tmux("bind-key", "-n", "S-F2", "select-pane", "-M", ";", "display-message", "-d", "2000", "Tauschen abgebrochen")
     run_tmux("bind-key", "-n", "F2", "run-shell", "-b", f"BOV_SOCK={SOCKET_NAME} python3 {SCRIPT_PATH} clickswap '#{{pane_id}}' '#{{client_name}}'")
     run_tmux("bind-key", "-n", "MouseUp1Border", "if-shell", "-F", "-t", "=", "#{@bov_sub}", sub_cmd, swap_cmd)
 
@@ -998,10 +999,14 @@ def main() -> None:
         if not marked:
             run_tmux("select-pane", "-m", "-t", argv[1])
             run_tmux("display-message", "-c", argv[2], "-d", "4000", "Feld markiert: Titelzeile eines anderen Feldes anklicken zum Tauschen (nochmal dasselbe = abbrechen)")
+        elif marked[0] == argv[1]:
+            run_tmux("select-pane", "-M")
+            run_tmux("display-message", "-c", argv[2], "-d", "2000", "Tauschen abgebrochen")
+        elif run_tmux("display-message", "-p", "-t", marked[0], "#{window_id}") != run_tmux("display-message", "-p", "-t", argv[1], "#{window_id}"):
+            run_tmux("display-message", "-c", argv[2], "-d", "4000", "Tauschen nur innerhalb eines Verbunds (Markierung bleibt, Umschalt+F2 bricht ab)")
         else:
             run_tmux("select-pane", "-M")
-            if marked[0] != argv[1]:
-                swap_panes(marked[0], argv[1])
+            swap_panes(marked[0], argv[1])
     elif command == "swap" and len(argv) == 3:
         swap_panes(argv[1], argv[2])
     elif command == "move" and len(argv) == 3:

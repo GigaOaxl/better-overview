@@ -129,7 +129,7 @@ type = "status"
 
 Das `status`-Fenster zeigt den Verbrauch der Anbieter, die eine Session in `bov` gerade nutzt: Claude (auch mehrere Konten), Cursor (alle 5 Minuten per `/usage` in einem unsichtbaren Fenster gelesen), Codex (aus seinen eigenen Sitzungsdateien, sobald er Limits gespeichert hat), Antigravity (`agy usage`) und lokale Modelle. Von einer Session aufgerufene Helfer bleiben stehen, bis diese Session geschlossen wird. Im Menü "Verbrauch immer anzeigen" (oder `bov always <anbieter>`) wird ein Anbieter dauerhaft eingeblendet.
 
-**Sessions tauschen:** Feld anklicken und `F2` drücken (Feld wird gelb markiert), dann ein anderes Feld anklicken und `F2` drücken. Steht die Namenszeile unten (tmux unter 3.7), geht statt `F2` auch ein Klick auf die Titelzeile. Die beiden tauschen die Plätze (wie `bov swap`). Nochmal dasselbe Feld anklicken bricht ab.
+**Sessions tauschen:** Feld anklicken und `F2` drücken (Name wird gelb markiert), dann ein anderes Feld anklicken und `F2` drücken: die beiden tauschen die Plätze (wie `bov swap`). Abbrechen: `F2` im markierten Feld oder `Umschalt+F2` irgendwo. Getauscht wird nur innerhalb eines Verbunds. Steht die Namenszeile unten (tmux unter 3.7), geht statt `F2` auch ein Klick auf die Titelzeile.
 
 Laufen in einer Session Claude-Unteragenten, steht `+N Unteragenten` in ihrer Rahmenzeile; Klick (oder `Strg+b u`) öffnet ein Nur-Lese-Fenster. Ab tmux 3.7 sitzt das Kästchen oben rechts und nur das Kästchen ist anklickbar. Älteres tmux zeigt die Rahmenzeile unten, dort ist die ganze Zeile klickbar (eine senkrechte Trennlinie zählt zur Session links davon).
 
@@ -181,6 +181,7 @@ Kopiere [bov.beispiel.toml](bov.beispiel.toml) (oder [bov.example.toml](bov.exam
 
 ```toml
 theme = "norton"   # ascii | norton
+border = "top"     # auto | top | bottom: Lage der Namenszeile (auto: je nach tmux-Version)
 status = true      # Zustand laufender Claude-Sessions in der Statuszeile anzeigen
 
 [[verbund]]

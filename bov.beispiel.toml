@@ -1,5 +1,6 @@
 # Kopiere diese Datei nach bov.toml (oder ~/.bov/bov.toml), um direkt ohne Assistenten zu starten.
 theme = "norton"   # ascii | norton
+border = "top"     # auto | top | bottom: Lage der Namenszeile (auto: je nach tmux-Version)
 status = true      # Statuszeile: Zustand laufender Claude-Code-Sessions (nur lesend aus ~/.claude/sessions)
 
 # Ein Verbund = ein tmux-Fenster. Eine Session = ein CLI-Befehl oder Modul in einem Pane.

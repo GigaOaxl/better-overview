@@ -8,9 +8,9 @@ Running multiple AI CLI sessions (Claude Code, Gemini CLI, Codex, test runners, 
 
 Group selected CLI sessions into thematic workspaces inside a single terminal, keep every session directly interactive without wrapping its I/O, and provide lightweight status/chat views plus optional lead-session control.
 
-## Current Scope (v0.2.0)
+## Current Scope (v0.3.0)
 
-- Isolated tmux orchestration (`bov.py`): dedicated tmux server (`tmux -L bov`), TOML configuration (`[[verbund]]` / `[[verbund.session]]`), interactive setup prompt, mouse support, F1/click menu.
+- Isolated tmux orchestration (`bov.py`): dedicated tmux server (`tmux -L bov`), TOML configuration (`[[verbund]]` / `[[verbund.session]]`), interactive setup prompt, mouse support, F1/click menu, swapping sessions via F2 (mark/swap, Shift+F2 cancels), configurable name-line position (`border`).
 - Snap-Grids (`grids.py`): 11 named grids (`full`, `half`, `left-wide`, `right-wide`, `thirds`, `center`, `main-left`, `main-right`, `quad`, `sixer`, `nine`) plus tmux presets, automatic relayout, and preservation of manually dragged pane borders.
 - Themes: `norton` and `ascii`, switchable at runtime (`bov theme`).
 - Read-only modules (`modules.py`):

@@ -1,5 +1,6 @@
 # Copy this file to bov.toml (or ~/.bov/bov.toml) to start directly without the interactive setup.
 theme = "norton"   # ascii | norton
+border = "top"     # auto | top | bottom: position of the name line (auto: depends on the tmux version)
 status = true      # Status bar: live Claude Code session states (read-only from ~/.claude/sessions)
 
 # Each [[verbund]] is a thematic workspace (one tmux window).

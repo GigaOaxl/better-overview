@@ -13,7 +13,7 @@ Python only starts and manages the tmux workspace; tmux handles terminal renderi
 
 | File | Role |
 |---|---|
-| `bov.py` | CLI entry point, TOML validation, tmux orchestration, interactive setup prompt, F1/click menu, themes, hooks. |
+| `bov.py` | CLI entry point, TOML validation, tmux orchestration, interactive setup prompt, F1/click menu, F2 session swap, themes, hooks. |
 | `grids.py` | Layout calculator that outputs tmux layout strings (including the 16-bit tmux layout checksum) for 11 named snap-grids without invoking tmux. |
 | `modules.py` | Read-only pane modules (`chat` and `status`), session discovery from `~/.claude/sessions`, context % calculation, cached quota lookup (`claude -p /usage`), and pane auto-sizing. |
 | `usage.py` | Detects which providers the `bov` panes use, remembers called helpers until the pane closes, and reads or queries quotas and local costs. |
