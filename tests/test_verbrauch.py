@@ -127,6 +127,11 @@ class Verbrauch(Basis):
             self.assertEqual(position, "top", version)
             self.assertIn("#[range=control|9]", text)
 
+    def test_namenszeile_fest_oben(self):
+        self.assertEqual(bov.border_options("3.4", "X", "top")[0], "top")
+        self.assertEqual(bov.border_options("3.8", "X", "bottom")[0], "bottom")
+        self.assertEqual(bov.border_options("3.4", "X", "auto")[0], "bottom")
+
     def test_helfer_aus_befehlen(self):
         def kinds(command):
             return [use.provider for use in usage.classify_command(command)]

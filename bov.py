@@ -133,6 +133,7 @@ class AppConfigDto:
     is_status_enabled: bool
     workspaces: tuple[WorkspaceSpecDto, ...]
     control: ControlSpecDto
+    border: str = "auto"  # auto | top | bottom: Lage der Namenszeile, fest statt von der tmux-Version abhängig
 
 
 @dataclass(frozen=True)
@@ -290,7 +291,12 @@ def load(path: str | Path) -> AppConfigDto:
     else:
         control_spec = ControlSpecDto()
 
+    border = raw_cfg.get("border", "auto")
+    if border not in ("auto", "top", "bottom"):
+        fail(f"border: '{border}' unbekannt (auto, top oder bottom)")
+
     return AppConfigDto(
+        border=border,
         theme=theme_name,
         is_status_enabled=bool(raw_cfg.get("status", True)),
         workspaces=tuple(workspaces),
@@ -303,12 +309,13 @@ def supports_clickable_top(version: str) -> bool:
     return bool(found) and (int(found[1]), int(found[2])) >= CLICKABLE_TOP_VERSION
 
 
-def border_options(version: str, border_format: str) -> tuple[str, str]:
+def border_options(version: str, border_format: str, border: str = "auto") -> tuple[str, str]:
     """(Position, Format): neues tmux oben mit klickbarem Kästchen, älteres unten (oben meldet es keine Klicks)."""
     is_top = supports_clickable_top(version)
     badge = SUBAGENT_BADGE.format(start="#[range=control|9]" if is_top else "", end="#[norange]" if is_top else "")
     marked = "#{?pane_marked,#[bg=yellow#,fg=black] ⇄ #{@bov_name}: Ziel anklicken #[default],#{@bov_name}}"
-    return ("top" if is_top else "bottom"), border_format.replace("#{@bov_name}", marked) + badge
+    position = border if border in ("top", "bottom") else ("top" if is_top else "bottom")
+    return position, border_format.replace("#{@bov_name}", marked) + badge
 
 
 def server_version() -> str:
@@ -318,7 +325,7 @@ def server_version() -> str:
 def apply_theme(theme_name: str) -> None:
     theme = THEMES[theme_name]
     status_bg = theme.active_color if theme.active_color != "default" else "white"
-    border_position, border_format = border_options(server_version(), theme.border_format)
+    border_position, border_format = border_options(server_version(), theme.border_format, run_tmux("show-options", "-gqv", "@bov_border") or "auto")
     options = (
         ("pane-border-lines", theme.border_lines),
         ("pane-border-status", border_position),
@@ -335,6 +342,7 @@ def apply_theme(theme_name: str) -> None:
 
 
 def apply_global_style(config: AppConfigDto) -> None:
+    run_tmux("set-option", "-g", "@bov_border", config.border)
     apply_theme(config.theme)
     base_options = (
         ("mouse", "on"),
